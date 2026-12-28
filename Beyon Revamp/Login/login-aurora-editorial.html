@@ -252,6 +252,7 @@
   .embedded .pdp-bg, .embedded .aurora{ display:none; }
   .embedded .cr-overlay{ background:rgba(0,0,0,.4); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
 </style>
+<link rel="stylesheet" href="../../Login/privacy-preferences.css" />
 </head>
 <body>
 
@@ -372,35 +373,6 @@
           <svg class="arr" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </button>
 
-        <div class="prefs open" id="prefs">
-          <button class="prefs-trigger" onclick="document.getElementById('prefs').classList.toggle('open')">
-            <span>Communication &amp; personalization</span>
-            <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-          <div class="prefs-body">
-            <div class="prefs-item">
-              <label class="check">
-                <input type="checkbox" id="mkt" checked onchange="toggleChan()" />
-                <span class="box"></span>
-                <span>Marketing communications from Titan Company Limited. Withdraw anytime as per <a href="#">Privacy Notice</a>.</span>
-              </label>
-              <div class="chan-row" id="chanRow">
-                <label class="chan"><input type="checkbox" checked /><span>Email</span></label>
-                <label class="chan"><input type="checkbox" checked /><span>WhatsApp</span></label>
-                <label class="chan"><input type="checkbox" checked /><span>Call</span></label>
-                <label class="chan"><input type="checkbox" checked /><span>SMS</span></label>
-                <label class="chan"><input type="checkbox" checked /><span>RCS</span></label>
-              </div>
-            </div>
-            <div class="prefs-item">
-              <label class="check">
-                <input type="checkbox" id="personalize" checked />
-                <span class="box"></span>
-                <span>Personalized recommendations based on my activity.</span>
-              </label>
-            </div>
-          </div>
-        </div>
       </div>
 
       <div class="otp-panel" id="otpPanel">
@@ -475,10 +447,6 @@
     phone.classList.toggle('err', bad); pErr.style.display = bad ? 'block' : 'none'; valid();
   });
   pnAck.addEventListener('change', valid);
-  function toggleChan(){
-    const on = $('mkt').checked;
-    document.querySelectorAll('#chanRow input').forEach(el => { el.disabled = !on; if(!on) el.checked = false; });
-  }
   const PANELS = { otp: 'otpPanel', blocked: 'blockedPanel', create: 'createPanel' };
   function showPanel(name){
     $('formPanel').classList.toggle('hidden-panel', name !== 'form');
@@ -503,7 +471,7 @@
     otpBoxes().forEach(i => i.classList.remove('err')); $('otpErr').textContent = '';
   };
   function verifyOtp(){
-    if (otpBoxes().map(i => i.value).join('') === TEST_OTP) { loginSuccess(); return; }
+    if (otpBoxes().map(i => i.value).join('') === TEST_OTP) { showPrivacyPreferences(); return; }
     attemptsLeft--;
     if (attemptsLeft <= 0) { clearInterval(timerId); showPanel('blocked'); return; }
     otpBoxes().forEach(i => i.classList.add('err'));
@@ -546,7 +514,7 @@
   }
   function submitSignup(){
     if (!dupeMode && $('acEmail').value.trim().toLowerCase() === REGISTERED_EMAIL) { showDupe(); return; }
-    loginSuccess();
+    showPrivacyPreferences();
   }
   $('acName').addEventListener('input', syncSignup);
   $('acEmail').addEventListener('input', () => { if (dupeMode) hideDupe(); syncSignup(); });
@@ -578,11 +546,14 @@
     card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%');
     card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%');
   });
-  function closeModal(){ if (embedded) parent.postMessage('beyon-close-login', '*'); else $('overlay').style.display = 'none'; }
+  function closeModal(){
+    if (card.classList.contains('privacy-mode')) { finishPrivacyPreferences(false); return; }
+    if (embedded) parent.postMessage('beyon-close-login', '*'); else $('overlay').style.display = 'none';
+  }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
   $('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeModal(); });
-  toggleChan();
 </script>
+<script src="../../Login/privacy-preferences.js"></script>
 <script src="shared/edge-cases.js"></script>
 <script>
   const otpPhoneCopy = { head: $('otpHead').innerHTML, sub: $('otpSub').innerHTML };
@@ -595,6 +566,7 @@
   const fillOtp = d => otpBoxes().forEach((b, i) => b.value = d[i] || '');
   EdgeCases.init({
     reset: () => {
+      resetPrivacyPreferences();
       $('overlay').style.display = 'flex';
       document.documentElement.classList.remove('success');
       clearInterval(timerId); showPanel('form'); setOtpMode('phone'); setSeen(false);
@@ -610,7 +582,11 @@
       { id: 'otp-blocked', group: 'Login', label: 'Unable to send OTP', desc: 'Attempts exhausted — Continue Shopping goes to all jewellery.', run: () => showPanel('blocked') },
       { id: 'create-account', group: 'Login', label: 'Create Account', desc: 'New customer: name and email, Sign up enables once both are valid.', run: () => showPanel('create') },
       { id: 'email-registered', group: 'Login', label: 'Email already registered', desc: 'Entering nmn6186@gmail.com shows the swap / continue choice.', run: () => { showPanel('create'); $('acName').value = 'Priya'; $('acEmail').value = REGISTERED_EMAIL; syncSignup(); submitSignup(); } },
-      { id: 'login-success', group: 'Login', label: 'Signed in (123456)', desc: 'Correct OTP shows the red Welcome toast and closes.', run: () => { phone.value = '9083504407'; goToOtp(); fillOtp(TEST_OTP); verifyOtp(); } }
+      { id: 'login-success', group: 'Login', label: 'Privacy preferences (123456)', desc: 'Correct OTP opens privacy preferences; Apply or Not now completes sign in.', run: () => { phone.value = '9083504407'; goToOtp(); fillOtp(TEST_OTP); verifyOtp(); } },
+      { id: 'privacy-all', group: 'Privacy', label: 'Select all', desc: 'All purposes and channels enabled.', run: () => { showPrivacyPreferences(); $('privacySelectAll').click(); } },
+      { id: 'privacy-marketing', group: 'Privacy', label: 'Marketing only', desc: 'Only marketing and its channels enabled.', run: () => { showPrivacyPreferences(); $('privacy-marketing').click(); } },
+      { id: 'privacy-rewards', group: 'Privacy', label: 'Rewards only', desc: 'Only Encircle rewards and its channels enabled.', run: () => { showPrivacyPreferences(); $('privacy-rewards').click(); } },
+      { id: 'privacy-personal', group: 'Privacy', label: 'Personal, birthday & feedback', desc: 'Personalised recommendations, birthday and feedback enabled.', run: () => { showPrivacyPreferences(); ['recommendations','birthday','feedback'].forEach(id => $('privacy-' + id).click()); } }
     ]
   });
 </script>
